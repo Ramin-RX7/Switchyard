@@ -78,7 +78,7 @@ func (l *Location) Matches(path string) bool {
 // compileLocations validates and compiles the configured locations against the
 // backend registry. It fails fast on any misconfiguration so problems surface
 // at startup rather than per request.
-func compileLocations(cfgs []LocationConfig, byID map[string]*Backend, globalRetry *RetryConfig) ([]*Location, error) {
+func compileLocations(cfgs []LocationConfig, byID map[string]*Backend, globalRetry *RetryConfig, logFile logFileWriter) ([]*Location, error) {
 	locs := make([]*Location, 0, len(cfgs))
 	for _, c := range cfgs {
 		if c.Path == "" {
@@ -169,7 +169,7 @@ func compileLocations(cfgs []LocationConfig, byID map[string]*Backend, globalRet
 		}
 
 		if c.Logging != nil {
-			l, err := newLogger(*c.Logging)
+			l, err := newLogger(*c.Logging, logFile)
 			if err != nil {
 				return nil, fmt.Errorf("location %q: %w", c.Path, err)
 			}

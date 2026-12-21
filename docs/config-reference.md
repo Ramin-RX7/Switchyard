@@ -8,6 +8,16 @@ Start the server with `./Switchyard -config switchyard.json`. It listens on [`li
 
 Run the checked-in sample from the repository root so its relative static root resolves to `examples/media`. On port 8091, `/health` and `/media/hello.txt` work before you start the upstream services.
 
+### Checking a configuration
+
+Run `./Switchyard check -config switchyard.json` before deploying or reloading. The `-config` flag defaults to `switchyard.json`. The command exits with status 0 and prints a confirmation to stdout on success. Invalid configs produce a diagnostic on stderr and a nonzero exit status.
+
+The check uses the same parser and proxy configuration compiler as startup. It checks the listen address format and port, verifies static roots, and inspects configured log paths. Existing log paths must point to a non-directory, and new log files need an existing parent directory. Relative paths use the working directory, just as they do at startup.
+
+The check leaves log and PID files untouched. Listener availability, listen hostname resolution, log-file writability, and backend reachability are runtime checks.
+
+### Reloading a configuration
+
 **Hot reload.** Reload the config without restarting the process or dropping connections:
 
 ```bash

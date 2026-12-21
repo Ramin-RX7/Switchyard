@@ -81,15 +81,15 @@ func TestFieldFormatters(t *testing.T) {
 }
 
 func TestFormatLoggerNeedsBody(t *testing.T) {
-	withReq, _ := newLogger(LogConfig{Format: "{request_body}"})
+	withReq, _ := newLogger(LogConfig{Format: "{request_body}"}, openLogFile)
 	if !withReq.NeedsRequestBody() || withReq.NeedsResponseBody() {
 		t.Error("format referencing request_body: NeedsRequestBody=true, NeedsResponseBody=false")
 	}
-	withResp, _ := newLogger(LogConfig{Format: "{response_body}"})
+	withResp, _ := newLogger(LogConfig{Format: "{response_body}"}, openLogFile)
 	if withResp.NeedsRequestBody() || !withResp.NeedsResponseBody() {
 		t.Error("format referencing response_body: NeedsResponseBody=true, NeedsRequestBody=false")
 	}
-	neither, _ := newLogger(LogConfig{Format: "{method}"})
+	neither, _ := newLogger(LogConfig{Format: "{method}"}, openLogFile)
 	if neither.NeedsRequestBody() || neither.NeedsResponseBody() {
 		t.Error("format referencing neither body should need no buffering")
 	}

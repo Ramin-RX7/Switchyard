@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,9 +50,40 @@ type FormatLogger struct {
 	w      io.Writer
 }
 
-// newLogger validates the configuration, compiles the format, and opens the
-// configured outputs, returning the default FormatLogger.
-func newLogger(cfg LogConfig) (*FormatLogger, error) {
+type logFileWriter func(path string) (io.Writer, error)
+
+func openLogFile(path string) (io.Writer, error) {
+	return os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+}
+
+// checkLogFile checks the target or its parent using filesystem metadata.
+func checkLogFile(path string) (io.Writer, error) {
+	info, err := os.Stat(path)
+	if err == nil {
+		if info.IsDir() {
+			return nil, fmt.Errorf("%q is a directory", path)
+		}
+		return io.Discard, nil
+	}
+	if !os.IsNotExist(err) {
+		return nil, err
+	}
+	parent, _ := filepath.Split(path)
+	if parent == "" {
+		parent = "."
+	}
+	info, err = os.Stat(parent)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("parent %q is not a directory", parent)
+	}
+	return io.Discard, nil
+}
+
+// newLogger validates the configuration and compiles the format for its outputs.
+func newLogger(cfg LogConfig, logFile logFileWriter) (*FormatLogger, error) {
 	if strings.TrimSpace(cfg.Format) == "" {
 		return nil, fmt.Errorf("logging: format must not be empty")
 	}
@@ -74,9 +106,9 @@ func newLogger(cfg LogConfig) (*FormatLogger, error) {
 			if cfg.File == "" {
 				return nil, fmt.Errorf(`logging: "file" output requires a "file" path`)
 			}
-			file, err := os.OpenFile(cfg.File, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			file, err := logFile(cfg.File)
 			if err != nil {
-				return nil, fmt.Errorf("logging: open log file: %w", err)
+				return nil, fmt.Errorf("logging: log file %q: %w", cfg.File, err)
 			}
 			ws = append(ws, file)
 		default:

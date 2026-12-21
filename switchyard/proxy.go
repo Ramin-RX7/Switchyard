@@ -95,13 +95,17 @@ type Proxy struct {
 // returned Proxy reproduces Switchyard's turnkey behavior exactly; SDK users
 // override a stage by reassigning the corresponding field before serving.
 func New(cfg Config) (*Proxy, error) {
+	return newProxy(cfg, openLogFile)
+}
+
+func newProxy(cfg Config, logFile logFileWriter) (*Proxy, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, err
 	}
 
 	var logger Logger
 	if cfg.Logging != nil {
-		l, err := newLogger(*cfg.Logging)
+		l, err := newLogger(*cfg.Logging, logFile)
 		if err != nil {
 			return nil, err
 		}
@@ -237,7 +241,7 @@ func New(cfg Config) (*Proxy, error) {
 		for _, b := range backends {
 			byID[b.ID] = b
 		}
-		locs, err := compileLocations(cfg.Locations, byID, cfg.Retry)
+		locs, err := compileLocations(cfg.Locations, byID, cfg.Retry, logFile)
 		if err != nil {
 			return nil, err
 		}

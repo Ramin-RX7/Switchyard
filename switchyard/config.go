@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -363,6 +364,23 @@ func LoadConfig(path string) (Config, error) {
 		return Config{}, fmt.Errorf("parse config: expected a single JSON value")
 	}
 	return c, nil
+}
+
+// ValidateConfig checks the listen address, compiles the proxy configuration,
+// and inspects static roots and log paths. It does not bind a listener, resolve
+// the listen hostname, open log files, or start health checks.
+func ValidateConfig(cfg Config) error {
+	if cfg.Listen != "" {
+		_, port, err := net.SplitHostPort(cfg.Listen)
+		if err != nil {
+			return fmt.Errorf("listen %q: %w", cfg.Listen, err)
+		}
+		if _, err := net.LookupPort("tcp", port); err != nil {
+			return fmt.Errorf("listen %q: %w", cfg.Listen, err)
+		}
+	}
+	_, err := newProxy(cfg, checkLogFile)
+	return err
 }
 
 // --- resolved (merged) settings ---------------------------------------------

@@ -31,6 +31,7 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 - **Timeouts & transport tuning** — upstream and client-facing timeouts plus keep-alive pool tuning, at project and per-backend scope
 - **Custom logging** — structured log lines with a user-defined format, parameterized fields, optional body capture, and multiple outputs (console / file / both); stacked global and per-location loggers
 - **Fail-fast validation** — all configuration errors (unknown variables, bad regexes, missing backends, bad IP ranges) are caught at startup
+- **Config check** — `switchyard check [-config FILE]` validates a config before deploying or reloading it
 - **Zero-downtime reload** — `switchyard reload [--force]` swaps the config in-process without restarting or dropping connections; an invalid new config is rejected and the running one keeps serving
 - **Usable two ways** — run the turnkey binary with just a JSON config (nginx-style), or import it as a Go **SDK** and override any of the **13 pluggable stages** (routing, backend selection, access control, response generation, logging, rate limiting, …) with your own code — no forking. See [docs/extending.md](docs/extending.md)
 
@@ -44,9 +45,10 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 make build          # or: go build -o Switchyard ./cmd/switchyard/
 ```
 
-**2. Run the sample config from the repository root**
+**2. Check and run the sample config from the repository root**
 
 ```bash
+./Switchyard check -config switchyard.json
 ./Switchyard -config switchyard.json
 ```
 

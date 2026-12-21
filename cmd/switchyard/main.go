@@ -2,6 +2,7 @@
 // JSON config and run, nginx-style, with no Go code required.
 //
 //	switchyard [-config FILE] [-pidfile FILE]   # run the server (default)
+//	switchyard check [-config FILE]            # validate the configuration
 //	switchyard reload [--force] [-pidfile FILE] # tell a running server to reload
 //
 // It is also the reference example of using Switchyard as a library — everything
@@ -21,15 +22,42 @@ import (
 
 func main() {
 	// Subcommand dispatch; the default (no subcommand) runs the server.
-	if len(os.Args) > 1 && os.Args[1] == "reload" {
-		if err := runReload(os.Args[2:]); err != nil {
-			log.Fatalf("switchyard: %v", err)
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "check":
+			if err := runCheck(os.Args[2:]); err != nil {
+				log.Fatalf("switchyard: %v", err)
+			}
+			return
+		case "reload":
+			if err := runReload(os.Args[2:]); err != nil {
+				log.Fatalf("switchyard: %v", err)
+			}
+			return
 		}
-		return
 	}
 	if err := runServe(os.Args[1:]); err != nil {
 		log.Fatalf("switchyard: %v", err)
 	}
+}
+
+func runCheck(args []string) error {
+	fs := flag.NewFlagSet("switchyard check", flag.ExitOnError)
+	configPath := fs.String("config", "switchyard.json", "path to configuration file")
+	_ = fs.Parse(args)
+	if fs.NArg() != 0 {
+		return fmt.Errorf("check: unexpected argument %q", fs.Arg(0))
+	}
+
+	cfg, err := sw.LoadConfig(*configPath)
+	if err != nil {
+		return fmt.Errorf("configuration %s: %w", *configPath, err)
+	}
+	if err := sw.ValidateConfig(cfg); err != nil {
+		return fmt.Errorf("configuration %s: %w", *configPath, err)
+	}
+	fmt.Printf("switchyard: configuration %s is valid\n", *configPath)
+	return nil
 }
 
 // runServe loads the config and serves it with hot reload enabled (SIGHUP /

@@ -46,6 +46,56 @@ func TestLoadConfig(t *testing.T) {
 	}
 }
 
+func TestValidateConfig(t *testing.T) {
+	dir := t.TempDir()
+	accessLog := filepath.Join(dir, "existing.log")
+	if err := os.WriteFile(accessLog, []byte("existing data\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	newLog := filepath.Join(dir, "new.log")
+	fileLogging := func(path string) *LogConfig {
+		return &LogConfig{Format: "{method}", Outputs: []string{"file"}, File: path}
+	}
+	staticLocation := func(root string, logging *LogConfig) LocationConfig {
+		return LocationConfig{Path: "/media/", Type: "static", Root: root, Logging: logging}
+	}
+	cfg := Config{
+		Listen:    "[::1]:0",
+		Logging:   fileLogging(accessLog),
+		Locations: []LocationConfig{staticLocation(dir, fileLogging(newLog))},
+	}
+	if err := ValidateConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(accessLog); err != nil || string(data) != "existing data\n" {
+		t.Errorf("existing log content = %q, error = %v", data, err)
+	}
+	if _, err := os.Stat(newLog); !os.IsNotExist(err) {
+		t.Errorf("log should be absent after validation, stat error = %v", err)
+	}
+
+	tests := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{"missing port", Config{Listen: "localhost"}, "missing port"},
+		{"out of range port", Config{Listen: ":65536"}, "invalid port"},
+		{"unknown service", Config{Listen: ":switchyard-invalid-port"}, "unknown port"},
+		{"missing static root", Config{Locations: []LocationConfig{staticLocation(filepath.Join(dir, "missing"), nil)}}, `location "/media/": root`},
+		{"log file is directory", Config{Logging: fileLogging(dir)}, "is a directory"},
+		{"log parent is file", Config{Logging: fileLogging(filepath.Join(accessLog, "child.log"))}, "log file"},
+		{"missing log parent", Config{Locations: []LocationConfig{staticLocation(dir, fileLogging(filepath.Join(dir, "missing", "child.log")))}}, `location "/media/": logging: log file`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := ValidateConfig(tt.cfg); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("ValidateConfig() error = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestDurationUnmarshal(t *testing.T) {
 	var s struct {
 		D Duration `json:"d"`

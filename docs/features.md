@@ -130,6 +130,13 @@ Throttles requests by a **composite key** (any of client IP, a header, method, p
 - **⚙️ Config:** `rate_limit` (top-level global tier + per-location): `key` (`ip` / `header:<NAME>` / `method` / `path`), `rate`, `period`, `burst`, `methods`, `headers`, and the reject response (`status`, `response_headers`, `body`).
 - **🧩 SDK:** `RateLimiter` (algorithm, default `TokenBucketLimiter`) via `p.RateLimiter`; `RateLimitStore` (storage, default in-memory `NewMemoryRateLimitStore`) via `p.RateLimitStore` — the same interface backs Redis/memcached/etc.
 
+## 18. Configuration check
+
+Validate a config in CI or before a deploy or reload. The command checks config syntax, proxy rules, the listen address format and port, static roots, and log paths. It reports errors and exits nonzero without starting the server or creating files.
+
+- **⚙️ Config:** No new JSON keys. Run `switchyard check [-config FILE]`.
+- **🧩 SDK:** Use `LoadConfig` to parse a file and `ValidateConfig(cfg)` to check the resulting configuration. Validation runs before building a serving proxy.
+
 ---
 
 ## The 13 pluggable stages at a glance

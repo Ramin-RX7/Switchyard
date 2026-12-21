@@ -20,7 +20,7 @@ Run the checked-in sample from the repository root so its relative static root r
 
 Run `./Switchyard check -config switchyard.json` before deploying or reloading. The `-config` flag defaults to `switchyard.json`. The command exits with status 0 and prints a confirmation to stdout on success. Invalid configs produce a diagnostic on stderr and a nonzero exit status.
 
-The check uses the same parser and proxy configuration compiler as startup. It checks the listen address format and port, verifies static roots, and inspects configured log paths. Existing log paths must point to a non-directory, and new log files need an existing parent directory. Relative paths use the working directory, just as they do at startup.
+The check uses the same parser and proxy configuration compiler as startup. It checks listener address formats and ports, verifies static roots, inspects log paths, and loads any configured TLS certificate and key. Existing log paths must point to a non-directory, and new log files need an existing parent directory. Relative paths use the working directory, just as they do at startup.
 
 The check leaves log and PID files untouched. Listener availability, listen hostname resolution, log-file writability, and backend reachability are runtime checks.
 
@@ -33,7 +33,7 @@ The check leaves log and PID files untouched. Listener availability, listen host
 ./Switchyard reload --force    # force: cancel in-flight requests (best-effort 503), then swap
 ```
 
-`reload` reads the pid file (`-pidfile PATH` to point elsewhere) and signals the running server. The reload re-runs full validation; an invalid new config is rejected and logged, and the running config keeps serving. All fields below reload live **except** [`listen`](#listen) and the [`server`](#server) timeouts, which belong to the running `http.Server` and require a full restart to change. See [architecture.md](architecture.md#configuration-reload-hot-reload) for the mechanism and [extending.md](extending.md#hot-reload-the-server-type) for the SDK equivalent.
+`reload` reads the pid file (`-pidfile PATH` to point elsewhere) and signals the running server. The reload re-runs full validation; an invalid new config is rejected and logged, and the running config keeps serving. [`listen`](#listen) and [`server`](#server) settings, including TLS and HTTP redirects, require a restart. See [architecture.md](architecture.md#configuration-reload-hot-reload) for the mechanism and [extending.md](extending.md#hot-reload-the-server-type) for the SDK equivalent.
 
 Connection limits and timeouts are configurable at three scopes — project (top-level), per [Backend](#backend), and per [Location](#location) — via the fields below. Durations are integer numbers of seconds (e.g. `30`); `0`/omitted means "no limit". See [Connection limits & timeouts](#connection-limits--timeouts). (These can also be overridden in Go via `Proxy.Transport` / `Proxy.MaxInFlight` — see [extending.md](extending.md#concurrency--tuning).)
 
@@ -301,7 +301,7 @@ The per-backend `disable_keep_alive: true` forces a fresh connection per request
 
 ### Server
 
-Client-facing `http.Server` timeouts. **Project-only** (there is one server accepting client connections). **Not hot-reloadable** — these belong to the running `http.Server`, so changing them requires a full restart (see [Running the binary](#running-the-binary)).
+Client-facing timeouts and TLS settings. These project-wide settings take effect at startup.
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
@@ -309,6 +309,18 @@ Client-facing `http.Server` timeouts. **Project-only** (there is one server acce
 | `read_timeout` | int (seconds) | `0` (off) | Max time to read the whole client request. |
 | `write_timeout` | int (seconds) | `0` (off) | Max time to write the response. **Caps total response time — leave `0` for streaming/large responses.** |
 | `idle_timeout` | int (seconds) | `60` | Keep-alive idle timeout for client connections. |
+| `tls` | object | `null` | Serve HTTPS on `listen` using the settings below. |
+
+#### `server.tls`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `cert_file` | string | Required PEM certificate chain, leaf certificate first. |
+| `key_file` | string | Required matching PEM private key. |
+| `redirect.listen` | string | HTTP address for permanent redirects. Required when `redirect` is set. |
+| `redirect.origin` | string | Public HTTPS origin, with host and optional port. Required when `redirect` is set. |
+
+See the [HTTPS guide](https.md) for a runnable local example and SDK usage.
 
 ### Overflow
 

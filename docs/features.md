@@ -97,7 +97,7 @@ Optional structured access logging with a `{field}` / `{group.param}` format, co
 
 ## 13. Hot configuration reload (zero-downtime)
 
-In-process atomic Proxy swap. **Graceful:** in-flight requests finish on the old config, new requests use the new one. **Force:** in-flight requests are cancelled (best-effort 503). An invalid new config is rejected and the running config keeps serving (fail-safe). The listen address and `server` timeouts need a full restart; everything else reloads live.
+In-process atomic Proxy swap. **Graceful:** in-flight requests finish on the old config, new requests use the new one. **Force:** in-flight requests are cancelled (best-effort 503). An invalid new config is rejected and the running config keeps serving (fail-safe). Listener addresses, server timeouts, and TLS settings require a restart.
 
 - **⚙️ Config / CLI:** `switchyard reload [--force]` (via the pid file, default `switchyard.pid`; `-pidfile` to relocate), or `SIGHUP` / `SIGUSR2`; `make reload` / `make force-reload`.
 - **🧩 SDK:** `Server{Addr, PidFile, Build}` with `Run()` / `Start()` / `Reload(force)`; plus `SignalReload` and `ReadPidFile`. `Build` is re-invoked on every reload so SDK overrides re-apply.
@@ -150,6 +150,13 @@ Config files accept line comments, block comments, and trailing commas. Startup,
 
 - **⚙️ Config:** The default filename is `switchyard.json`. Use `-config` for another file, such as [examples/switchyard.jsonc](../examples/switchyard.jsonc).
 - **🧩 SDK:** `LoadConfig` accepts JSON and JSONC and returns the same typed `Config`.
+
+## 21. HTTPS termination
+
+Serve HTTPS on the configured listener with a PEM certificate and key. An optional HTTP listener redirects to a fixed public HTTPS origin with status 308 while preserving the path and query. Both listeners drain on shutdown. A restart applies certificate and listener changes.
+
+- **⚙️ Config:** `server.tls.cert_file`, `server.tls.key_file`, and optional `server.tls.redirect` with `listen` and `origin`. See [HTTPS termination](https.md).
+- **🧩 SDK:** `ServerConfig.TLS` via `Proxy.ListenAndServe` or `Server.Run`. Mounting the handler leaves TLS configuration to the caller's server.
 
 ---
 

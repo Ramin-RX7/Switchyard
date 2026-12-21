@@ -13,7 +13,8 @@
     },
     "server": {
         "read_header_timeout": 10,
-        "idle_timeout": 60
+        "idle_timeout": 60,
+        "tls": null
     },
     "overflow": {
         "strategy": "reroute",

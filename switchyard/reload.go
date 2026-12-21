@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"syscall"
-	"time"
 )
 
 // errReloading is the cancellation cause a force reload attaches to the retired
@@ -25,7 +24,6 @@ var errReloading = errors.New("switchyard: reloading")
 // reload) aborts the requests still running against it. inflight tracks those
 // requests so a drained, superseded generation can release its context.
 type generation struct {
-	proxy      *Proxy
 	handler    http.Handler
 	ctx        context.Context
 	cancel     context.CancelCauseFunc
@@ -46,10 +44,9 @@ type generation struct {
 // A Build error (e.g. an invalid new config) is logged and the current Proxy
 // keeps serving — a bad reload never takes the server down.
 //
-// The listen address and the client-facing http.Server timeouts are fixed for
-// the life of the process (they come from the initial Proxy); changing them
-// needs a full restart. Everything a reload rebuilds — backends, locations,
-// headers, responders, limits, access control, routing — takes effect live.
+// Listener addresses, TLS settings, and client-facing server timeouts come
+// from startup and require a restart to change. Routing settings take effect
+// on a successful reload.
 type Server struct {
 	Addr    string                 // listen address (fixed once Run starts)
 	PidFile string                 // optional; written on Run, removed on exit
@@ -64,22 +61,26 @@ func (s *Server) newGeneration(p *Proxy) *generation {
 	// generation is retired (force reload cancels immediately; a graceful reload
 	// cancels once the old generation drains).
 	p.StartHealthChecks(ctx)
-	return &generation{proxy: p, handler: p.Handler(), ctx: ctx, cancel: cancel}
+	return &generation{handler: p.Handler(), ctx: ctx, cancel: cancel}
 }
 
 // Start builds the initial Proxy and returns the reloadable handler. Use it to
 // mount Switchyard (with reload) inside your own server; Run wraps it with an
 // http.Server, a pid file, and signal handling.
 func (s *Server) Start() (http.Handler, error) {
-	if s.Build == nil {
-		return nil, errors.New("switchyard: Server.Build must be set")
-	}
-	p, err := s.Build()
+	p, err := s.buildInitial()
 	if err != nil {
 		return nil, err
 	}
 	s.cur.Store(s.newGeneration(p))
 	return s, nil
+}
+
+func (s *Server) buildInitial() (*Proxy, error) {
+	if s.Build == nil {
+		return nil, errors.New("switchyard: Server.Build must be set")
+	}
+	return s.Build()
 }
 
 // ServeHTTP dispatches each request to the current generation, deriving a
@@ -132,15 +133,23 @@ func (s *Server) Reload(force bool) {
 	log.Printf("switchyard: reloaded config (%s), %d backend(s), %d location(s)", mode, len(p.Pool.Backends()), len(p.Locations))
 }
 
-// Run builds the initial Proxy, starts the HTTP server, writes the pid file (if
+// Run builds the initial Proxy, starts the configured listeners, writes the pid file (if
 // configured), and blocks handling reload signals (SIGHUP graceful, SIGUSR2
 // force) and shutdown signals (SIGINT/SIGTERM, draining in-flight up to 15s).
 func (s *Server) Run() error {
-	h, err := s.Start()
+	p, err := s.buildInitial()
 	if err != nil {
 		return err
 	}
-	p := s.cur.Load().proxy // initial proxy, for server timeouts + startup log
+	servers, err := p.bindServers(s.Addr, s)
+	if err != nil {
+		return err
+	}
+	defer servers.close()
+
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGHUP, syscall.SIGUSR2, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigs)
 
 	if s.PidFile != "" {
 		if err := os.WriteFile(s.PidFile, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {
@@ -149,33 +158,9 @@ func (s *Server) Run() error {
 		defer os.Remove(s.PidFile)
 	}
 
-	srv := p.newHTTPServer(s.Addr, h)
-
-	shutdownErr := make(chan error, 1)
-	go func() {
-		sigs := make(chan os.Signal, 1)
-		signal.Notify(sigs, syscall.SIGHUP, syscall.SIGUSR2, os.Interrupt, syscall.SIGTERM)
-		for sig := range sigs {
-			switch sig {
-			case syscall.SIGHUP:
-				s.Reload(false)
-			case syscall.SIGUSR2:
-				s.Reload(true)
-			default: // SIGINT / SIGTERM
-				log.Printf("switchyard: shutting down, draining in-flight requests…")
-				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-				shutdownErr <- srv.Shutdown(ctx)
-				cancel()
-				return
-			}
-		}
-	}()
-
-	log.Printf("switchyard: listening on %s, %d backend(s), %d location(s) [reloadable]", srv.Addr, len(p.Pool.Backends()), len(p.Locations))
-	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
-		return err
-	}
-	return <-shutdownErr
+	s.cur.Store(s.newGeneration(p))
+	defer func() { s.cur.Load().cancel(nil) }()
+	return servers.serve(sigs, s.Reload)
 }
 
 // SignalReload tells a running Server (identified by its pid file) to reload.

@@ -34,6 +34,7 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 - **Fail-fast validation** — all configuration errors (unknown variables, bad regexes, missing backends, bad IP ranges) are caught at startup
 - **Config check** — `switchyard check [-config FILE]` validates a config before deploying or reloading it
 - **JSONC configuration** — add line comments, block comments, and trailing commas to config files
+- **HTTPS termination** — serve HTTPS using a PEM certificate and key, with an optional HTTP-to-HTTPS redirect listener
 - **Zero-downtime reload** — `switchyard reload [--force]` swaps the config in-process without restarting or dropping connections; an invalid new config is rejected and the running one keeps serving
 - **Usable two ways** — run the turnkey binary with just a JSON config (nginx-style), or import it as a Go **SDK** and override any of the **14 pluggable stages** (routing, backend selection, access control, response generation, logging, rate limiting, …) with your own code — no forking. See [docs/extending.md](docs/extending.md)
 
@@ -90,7 +91,9 @@ This config listens on port 8080 and forwards all requests to the backend. Stop 
 ./Switchyard reload --force    # force: cancel in-flight requests (best-effort 503), then swap
 ```
 
-Reload swaps the config in-process without restarting or dropping connections. Graceful lets in-flight requests finish on the old config while new requests use the new one; force cancels in-flight requests first. An invalid new config is rejected and the running config keeps serving. (`listen` and the `server` timeouts need a full restart to change.)
+Reload swaps the config in-process without restarting or dropping connections. Graceful lets in-flight requests finish on the old config while new requests use the new one; force cancels in-flight requests first. An invalid new config is rejected and the running config keeps serving. Listener addresses, server timeouts, and TLS settings require a restart.
+
+The [HTTPS guide](docs/https.md) shows how to run the HTTPS sample locally with a temporary certificate.
 
 ---
 
@@ -164,6 +167,7 @@ Full reference documentation is in the [`docs/`](docs/) directory:
 | [docs/config-reference.md](docs/config-reference.md) | Every configuration field documented |
 | [docs/backends.md](docs/backends.md) | Backend setup, round-robin, error handling |
 | [docs/routing.md](docs/routing.md) | Location routing, prefix/regex matching, method routing, IP access control, static serving |
+| [docs/https.md](docs/https.md) | HTTPS termination, HTTP redirects, and a local certificate example |
 | [docs/variables.md](docs/variables.md) | All available `$variable` placeholders |
 | [docs/set-headers.md](docs/set-headers.md) | Request and response header injection with variable substitution |
 | [docs/logging.md](docs/logging.md) | Log format, fields, outputs, body capture |

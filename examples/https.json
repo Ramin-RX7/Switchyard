@@ -1,0 +1,23 @@
+{
+    "listen": "127.0.0.1:8443",
+    "server": {
+        "tls": {
+            "cert_file": "cert.pem",
+            "key_file": "key.pem",
+            "redirect": {
+                "listen": "127.0.0.1:8080",
+                "origin": "https://127.0.0.1:8443"
+            }
+        }
+    },
+    "locations": [
+        {
+            "path": "/health",
+            "type": "response",
+            "response": {
+                "status": 200,
+                "body": "Switchyard is serving HTTPS\n"
+            }
+        }
+    ]
+}

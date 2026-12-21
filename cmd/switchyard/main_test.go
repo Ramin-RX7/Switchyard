@@ -13,9 +13,9 @@ import (
 	"time"
 )
 
-// TestCheckProcess lets the CLI tests exercise real flag parsing and exit codes.
-func TestCheckProcess(t *testing.T) {
-	if os.Getenv("SWITCHYARD_TEST_CHECK") != "1" {
+// TestCLIProcess lets the CLI tests exercise the real command entry point.
+func TestCLIProcess(t *testing.T) {
+	if os.Getenv("SWITCHYARD_TEST_CLI") != "1" {
 		return
 	}
 	os.Args = append(os.Args[:1], os.Args[3:]...)
@@ -23,17 +23,23 @@ func TestCheckProcess(t *testing.T) {
 	os.Exit(0)
 }
 
-func checkCommand(t *testing.T, dir string, args ...string) (stdout, stderr string, err error) {
+func cliCommand(t *testing.T, ctx context.Context, dir string, args ...string) *exec.Cmd {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
+	cmd := exec.CommandContext(ctx, executable, append([]string{"-test.run=^TestCLIProcess$", "--"}, args...)...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "SWITCHYARD_TEST_CLI=1")
+	return cmd
+}
+
+func checkCommand(t *testing.T, dir string, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, executable, append([]string{"-test.run=^TestCheckProcess$", "--", "check"}, args...)...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "SWITCHYARD_TEST_CHECK=1")
+	cmd := cliCommand(t, ctx, dir, append([]string{"check"}, args...)...)
 	var out, diagnostic bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &diagnostic

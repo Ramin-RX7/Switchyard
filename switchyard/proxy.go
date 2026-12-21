@@ -88,6 +88,7 @@ type Proxy struct {
 	srvReadTimeout time.Duration
 	srvWriteout    time.Duration
 	srvIdle        time.Duration
+	listenerTLS    *listenerTLS
 }
 
 // New builds a Proxy from configuration, preparing a reverse proxy for each
@@ -100,6 +101,10 @@ func New(cfg Config) (*Proxy, error) {
 
 func newProxy(cfg Config, logFile logFileWriter) (*Proxy, error) {
 	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
+	listenerTLS, err := cfg.loadListenerTLS()
+	if err != nil {
 		return nil, err
 	}
 
@@ -195,6 +200,7 @@ func newProxy(cfg Config, logFile logFileWriter) (*Proxy, error) {
 		srvReadTimeout:   rt,
 		srvWriteout:      wt,
 		srvIdle:          it,
+		listenerTLS:      listenerTLS,
 	}
 	// Install each backend's own transport via the shim (which also records
 	// timing and honors a global Proxy.Transport override at request time), plus
@@ -345,30 +351,20 @@ func (p *Proxy) newHTTPServer(addr string, h http.Handler) *http.Server {
 	}
 }
 
-// ListenAndServe starts an HTTP server on addr (falling back to DefaultListen
-// when empty) and serves the proxy with defensive header/idle timeouts. Body
-// timeouts are intentionally left unset so slow or large proxied responses are
-// not cut off. It shuts down gracefully on SIGINT/SIGTERM, draining in-flight
-// requests (up to a 15s deadline) before returning nil.
+// ListenAndServe starts the proxy on addr (falling back to DefaultListen when
+// empty). If configured, it serves HTTPS and starts the HTTP redirect listener.
+// It drains in-flight requests on SIGINT/SIGTERM with a 15s deadline.
 func (p *Proxy) ListenAndServe(addr string) error {
-	srv := p.newHTTPServer(addr, p.Handler())
-
-	shutdownErr := make(chan error, 1)
-	go func() {
-		sigs := make(chan os.Signal, 1)
-		signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
-		<-sigs
-		log.Printf("switchyard: shutting down, draining in-flight requests…")
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		shutdownErr <- srv.Shutdown(ctx)
-	}()
-
-	log.Printf("switchyard: listening on %s, %d backend(s), %d location(s)", srv.Addr, len(p.Pool.Backends()), len(p.Locations))
-	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
-		return err // failed to bind / unexpected error
+	servers, err := p.bindServers(addr, p.Handler())
+	if err != nil {
+		return err
 	}
-	return <-shutdownErr // wait for Shutdown to finish draining
+	defer servers.close()
+
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigs)
+	return servers.serve(sigs, nil)
 }
 
 // handle is the HTTP entry point: capture the request into the internal form,

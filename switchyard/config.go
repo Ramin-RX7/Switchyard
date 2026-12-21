@@ -93,13 +93,13 @@ type TransportConfig struct {
 	IdleConnTimeout     *Duration `json:"idle_conn_timeout"`
 }
 
-// ServerConfig holds the client-facing http.Server timeouts. Project-wide only
-// (there is a single server accepting client connections).
+// ServerConfig holds the client-facing timeouts and optional HTTPS settings.
 type ServerConfig struct {
-	ReadHeaderTimeout *Duration `json:"read_header_timeout"`
-	ReadTimeout       *Duration `json:"read_timeout"`
-	WriteTimeout      *Duration `json:"write_timeout"`
-	IdleTimeout       *Duration `json:"idle_timeout"`
+	ReadHeaderTimeout *Duration  `json:"read_header_timeout"`
+	ReadTimeout       *Duration  `json:"read_timeout"`
+	WriteTimeout      *Duration  `json:"write_timeout"`
+	IdleTimeout       *Duration  `json:"idle_timeout"`
+	TLS               *TLSConfig `json:"tls"`
 }
 
 // OverflowConfig controls what happens when a max_connections cap is reached.
@@ -370,15 +370,20 @@ func LoadConfig(path string) (Config, error) {
 // the listen hostname, open log files, or start health checks.
 func ValidateConfig(cfg Config) error {
 	if cfg.Listen != "" {
-		_, port, err := net.SplitHostPort(cfg.Listen)
-		if err != nil {
-			return fmt.Errorf("listen %q: %w", cfg.Listen, err)
-		}
-		if _, err := net.LookupPort("tcp", port); err != nil {
+		if err := validateListenAddress(cfg.Listen); err != nil {
 			return fmt.Errorf("listen %q: %w", cfg.Listen, err)
 		}
 	}
 	_, err := newProxy(cfg, checkLogFile)
+	return err
+}
+
+func validateListenAddress(addr string) error {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	_, err = net.LookupPort("tcp", port)
 	return err
 }
 

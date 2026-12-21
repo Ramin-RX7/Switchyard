@@ -5,7 +5,7 @@ A complete inventory of what Switchyard implements today. Each feature is marked
 - **⚙️ Config** — configurable from `switchyard.json` (no code).
 - **🧩 SDK** — a Go interface you can swap to replace the default logic entirely.
 
-Architecturally, every request flows through a three-stage pipeline — **Capture** (an immutable `Request` snapshot) → **Decide** (pure routing, no I/O) → **Act** (the only side-effecting stage). All behavior sits behind **13 pluggable stages** (an interface plus a config-driven default), so the config-only binary and the SDK run off identical code. `New(cfg)` reproduces the turnkey binary's behavior exactly; SDK overrides are additive.
+Architecturally, every request flows through a three-stage pipeline — **Capture** (an immutable `Request` snapshot) → **Decide** (pure routing, no I/O) → **Act** (the only side-effecting stage). All behavior sits behind **14 pluggable stages** (an interface plus a config-driven default), so the config-only binary and the SDK run off identical code. `New(cfg)` reproduces the turnkey binary's behavior exactly; SDK overrides are additive.
 
 See [config-reference.md](config-reference.md) for every JSON field and [extending.md](extending.md) for the SDK.
 
@@ -137,9 +137,16 @@ Validate a config in CI or before a deploy or reload. The command checks config 
 - **⚙️ Config:** No new JSON keys. Run `switchyard check [-config FILE]`.
 - **🧩 SDK:** Use `LoadConfig` to parse a file and `ValidateConfig(cfg)` to check the resulting configuration. Validation runs before building a serving proxy.
 
+## 19. Path rewriting
+
+A proxy location can strip or replace a path prefix or rewrite the entire path using regular-expression captures. The first matching rule applies before the backend URL's base path is joined. Routing and logging continue to use the public path. Retries reuse the rewritten path, preserving the query and the escaping of retained path bytes.
+
+- **⚙️ Config:** `locations[].rewrite` with `prefix` or `regex`, plus `replacement` on each rule. See [routing](routing.md#path-rewriting).
+- **🧩 SDK:** `PathRewriter` (default `RulePathRewriter` when rules are configured) via `loc.PathRewriter`.
+
 ---
 
-## The 13 pluggable stages at a glance
+## The 14 pluggable stages at a glance
 
 | Stage | Interface | Default | Config | Set via |
 |-------|-----------|---------|--------|---------|
@@ -149,6 +156,7 @@ Validate a config in CI or before a deploy or reload. The command checks config 
 | Backend selection | `BackendSelector` | `RoundRobinSelector` | (per pool) | `p.Selector`, `loc.Selector` |
 | Backend pool | `BackendPool` | `StaticPool` | `backends` | `p.Pool`, `loc.Pool` |
 | Request headers | `HeaderApplier` | `TemplateHeaderSetter` | `set_headers` | `p.Headers`, `loc.Headers` |
+| Upstream path rewriting | `PathRewriter` | `RulePathRewriter` | `rewrite` | `loc.PathRewriter` |
 | Response headers | `ResponseHeaderApplier` | `TemplateResponseHeaderSetter` | `set_response_headers` | `p.ResponseHeaders`, `loc.ResponseHeaders` |
 | Static serving | `StaticServer` | `FileServer` | `type: "static"`, `root` | `loc.Static` |
 | Access control | `AccessController` | `IPAccessControl` | `whitelist` / `blacklist` | `p.Access`, `loc.Access` |

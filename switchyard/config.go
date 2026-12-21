@@ -298,6 +298,7 @@ type LocationConfig struct {
 	Regex              bool              `json:"regex"`
 	Type               string            `json:"type"`         // "proxy" (default), "static", or "response"
 	Backends           []string          `json:"backends"`     // backend ids, for type "proxy"
+	Rewrite            []PathRewriteRule `json:"rewrite"`      // upstream path rules, for type "proxy"
 	Root               string            `json:"root"`         // directory, for type "static"
 	StripPrefix        *string           `json:"strip_prefix"` // nil distinguishes unset from ""
 	Response           *ResponseConfig   `json:"response"`     // generated response, for type "response"

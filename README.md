@@ -17,6 +17,7 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 - **Reverse proxy** — forwards HTTP requests to upstream backends via `httputil.ReverseProxy`, with automatic `X-Forwarded-For`
 - **Load balancing** — round-robin across backend pools (global or per-location), lock-free with atomic counters
 - **Location routing** — nginx-style ordered location blocks with prefix or Go regexp path matching, first-match-wins
+- **Path rewriting** — strip or replace upstream path prefixes, or build a new path from regular-expression captures
 - **Method-based routing** — route by HTTP method; backends declare accepted `methods`, unmatched → configurable **405** with an `Allow` header
 - **IP access control** — `whitelist` / `blacklist` (single IP or CIDR, IPv4/IPv6) at two tiers — project-wide (global) and per-location — stacking as AND; denial → configurable **403**
 - **Static file serving** — serve a local directory from any location path, with automatic prefix stripping
@@ -33,7 +34,7 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 - **Fail-fast validation** — all configuration errors (unknown variables, bad regexes, missing backends, bad IP ranges) are caught at startup
 - **Config check** — `switchyard check [-config FILE]` validates a config before deploying or reloading it
 - **Zero-downtime reload** — `switchyard reload [--force]` swaps the config in-process without restarting or dropping connections; an invalid new config is rejected and the running one keeps serving
-- **Usable two ways** — run the turnkey binary with just a JSON config (nginx-style), or import it as a Go **SDK** and override any of the **13 pluggable stages** (routing, backend selection, access control, response generation, logging, rate limiting, …) with your own code — no forking. See [docs/extending.md](docs/extending.md)
+- **Usable two ways** — run the turnkey binary with just a JSON config (nginx-style), or import it as a Go **SDK** and override any of the **14 pluggable stages** (routing, backend selection, access control, response generation, logging, rate limiting, …) with your own code — no forking. See [docs/extending.md](docs/extending.md)
 
 ---
 
@@ -60,6 +61,7 @@ curl -fsS http://localhost:8091/media/hello.txt
 ```
 
 The sample's proxy routes use upstream services on ports 9001–9003.
+The `/rewrite/` route demonstrates all three rewrite forms and forwards to port 9003. The `/local/status` route demonstrates an IP allowlist and accepts requests from loopback addresses.
 
 **3. Configure your own backend**
 
@@ -160,7 +162,7 @@ Full reference documentation is in the [`docs/`](docs/) directory:
 | [docs/variables.md](docs/variables.md) | All available `$variable` placeholders |
 | [docs/set-headers.md](docs/set-headers.md) | Request and response header injection with variable substitution |
 | [docs/logging.md](docs/logging.md) | Log format, fields, outputs, body capture |
-| [docs/extending.md](docs/extending.md) | Using Switchyard as an SDK — override any of the 13 pluggable stages in your own Go code |
+| [docs/extending.md](docs/extending.md) | Using Switchyard as an SDK — override any of the 14 pluggable stages in your own Go code |
 | [docs/testing.md](docs/testing.md) | Test-suite layout, per-stage testing patterns, and the tests-required rule |
 
 ---

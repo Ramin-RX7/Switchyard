@@ -232,6 +232,10 @@ func newProxy(cfg Config, logFile logFileWriter) (*Proxy, error) {
 				return
 			}
 			log.Printf("switchyard: backend %s failed: %v", b.URL, err)
+			if original, ok := r.Context().Value(rewriteOriginalKey{}).(rewriteOriginal); ok {
+				p.BadGateway.Generate(w, original.request.WithContext(r.Context()), original.snapshot)
+				return
+			}
 			p.BadGateway.Generate(w, r, captureRequest(r))
 		}
 	}

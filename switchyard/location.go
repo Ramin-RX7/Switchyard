@@ -25,8 +25,8 @@ const (
 // directory; a "response" location returns a Switchyard-generated response.
 // Logging and headers, when set, stack on top of the global ones.
 //
-// The exported fields (Kind, Pool, Selector, Static, Responder, Access, Logger,
-// Headers, ResponseHeaders) are overridable by SDK users after New — e.g. assign
+// The exported fields (Kind, Pool, Selector, PathRewriter, Static, Responder,
+// Access, Logger, Headers, ResponseHeaders) are overridable by SDK users after New — e.g. assign
 // a custom Selector to change this location's balancing without touching the rest.
 //
 // A Location must not be copied after construction: its Selector may hold an
@@ -40,8 +40,9 @@ type Location struct {
 	Kind LocationKind // KindProxy or KindStatic
 
 	// proxy
-	Pool     BackendPool     // this location's backend pool
-	Selector BackendSelector // this location's backend-selection strategy
+	Pool         BackendPool     // this location's backend pool
+	Selector     BackendSelector // this location's backend-selection strategy
+	PathRewriter PathRewriter    // nil unless configured or supplied by an SDK user
 
 	// static
 	Static StaticServer // serves files; nil unless Kind == KindStatic
@@ -100,6 +101,9 @@ func compileLocations(cfgs []LocationConfig, byID map[string]*Backend, globalRet
 		if kind == "" {
 			kind = KindProxy
 		}
+		if c.Rewrite != nil && kind != KindProxy {
+			return nil, fmt.Errorf("location %q: rewrite is only valid for type \"proxy\"", c.Path)
+		}
 		switch kind {
 		case KindProxy:
 			if c.Root != "" || c.StripPrefix != nil {
@@ -107,6 +111,13 @@ func compileLocations(cfgs []LocationConfig, byID map[string]*Backend, globalRet
 			}
 			if len(c.Backends) == 0 {
 				return nil, fmt.Errorf("location %q: proxy location requires at least one backend", c.Path)
+			}
+			if len(c.Rewrite) > 0 {
+				rewriter, err := compilePathRewriter(c.Rewrite)
+				if err != nil {
+					return nil, fmt.Errorf("location %q: %w", c.Path, err)
+				}
+				loc.PathRewriter = rewriter
 			}
 			var pool []*Backend
 			for _, id := range c.Backends {

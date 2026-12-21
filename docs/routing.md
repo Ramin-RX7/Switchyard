@@ -48,6 +48,32 @@ Forwards the request to one backend from the location's own backend pool.
 
 See [backends.md](backends.md) for how round-robin selection works.
 
+#### Path rewriting
+
+Set `rewrite` on a proxy location to change the path sent to the upstream. Rules run in order against the public request path. The first match wins. If no rule matches, Switchyard forwards the original path.
+
+```json
+{
+    "path": "/api/",
+    "backends": ["api1"],
+    "rewrite": [
+        { "regex": "/api/users/(?P<id>[^/]+)", "replacement": "/accounts/${id}" },
+        { "prefix": "/api/legacy", "replacement": "/v2" },
+        { "prefix": "/api", "replacement": "" }
+    ]
+}
+```
+
+- `/api/users/42` becomes `/accounts/42`.
+- `/api/legacy/items` becomes `/v2/items`.
+- `/api/projects?active=1` becomes `/projects?active=1`.
+
+A prefix matches a full segment. `/api` matches `/api` and `/api/users`, while `/api/` requires the trailing slash. Encoded slashes remain encoded and do not count as prefix separators. Prefix rules keep the unmatched suffix and join it to the replacement with one slash at the join. An empty result becomes `/`.
+
+Regex rules use Go regular expressions and match the entire decoded path. In replacements, use `$1` or `${1}` for numbered captures, `${name}` for named captures, and `$$` for a literal dollar. An unmatched optional capture expands to an empty string. Rules use decoded path literals. For example, a literal percent in a replacement is encoded as `%25` when sent upstream.
+
+The query and the escaping of retained path bytes carry through to the upstream. The backend URL's base path and query are joined as usual. Routing, access rules, rate limits, header variables, and logs use the public path. Upstream `Location` headers pass through as usual.
+
 ### `type: "static"`
 
 Serves files from a local directory using Go's `http.FileServer`.

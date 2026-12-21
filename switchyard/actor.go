@@ -157,6 +157,7 @@ func (a *DefaultActor) forwardOnce(w http.ResponseWriter, r *http.Request, req R
 	// reroute) so logging reports the right backend_id.
 	setRecordBackend(r.Context(), b)
 	a.env.applyStackedHeaders(req, r, d.Location)
+	r = rewriteForwardPath(r, req, d.Location)
 	if rt := b.requestTimeout; rt > 0 {
 		ctx, cancel := context.WithTimeout(r.Context(), rt)
 		defer cancel()
@@ -178,6 +179,7 @@ func (a *DefaultActor) forwardRetry(w http.ResponseWriter, r *http.Request, req 
 		attempts = 0 // body too large to replay → single attempt (custom exhaustion still applies)
 	}
 	a.env.applyStackedHeaders(req, r, d.Location)
+	outbound := rewriteForwardPath(r, req, d.Location)
 
 	st := &retryState{
 		onStatus:       pol.onStatus,
@@ -185,7 +187,7 @@ func (a *DefaultActor) forwardRetry(w http.ResponseWriter, r *http.Request, req 
 		onConnError:    pol.onConnError,
 		hasCustomResp:  pol.resp != nil,
 	}
-	baseCtx := context.WithValue(r.Context(), retryKey, st)
+	baseCtx := context.WithValue(outbound.Context(), retryKey, st)
 
 	tried := map[*Backend]bool{}
 	for attempt := 0; attempt <= attempts; attempt++ {
@@ -218,7 +220,7 @@ func (a *DefaultActor) forwardRetry(w http.ResponseWriter, r *http.Request, req 
 		if rt := b.requestTimeout; rt > 0 {
 			ctx, cancel = context.WithTimeout(baseCtx, rt)
 		}
-		rr := r.WithContext(ctx)
+		rr := outbound.WithContext(ctx)
 		if r.GetBody != nil {
 			if body, err := r.GetBody(); err == nil {
 				rr.Body = body

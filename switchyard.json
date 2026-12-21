@@ -207,7 +207,8 @@
         {
             "path": "/media/",
             "type": "static",
-            "root": "./examples/media"
+            "root": "./examples/media",
+            "strip_prefix": "/media/"
         },
         {
             "path": "/health",
@@ -218,6 +219,38 @@
                     "Content-Type": "application/json"
                 },
                 "body": "{\"status\":\"ok\",\"time\":\"$time_iso8601\"}"
+            }
+        },
+        {
+            "path": "^/rewrite/",
+            "regex": true,
+            "type": "proxy",
+            "backends": ["frontend"],
+            "rewrite": [
+                {
+                    "regex": "/rewrite/users/(?P<id>[^/]+)",
+                    "replacement": "/accounts/${id}"
+                },
+                {
+                    "prefix": "/rewrite/legacy",
+                    "replacement": "/v2"
+                },
+                {
+                    "prefix": "/rewrite",
+                    "replacement": ""
+                }
+            ]
+        },
+        {
+            "path": "/local/status",
+            "type": "response",
+            "whitelist": ["127.0.0.1", "::1"],
+            "response": {
+                "status": 200,
+                "headers": {
+                    "Content-Type": "text/plain; charset=utf-8"
+                },
+                "body": "Switchyard is running\n"
             }
         },
         {

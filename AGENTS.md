@@ -94,6 +94,8 @@ Feature documentation lives in [`docs/`](docs/). Every feature has its own docum
 
 **Keep [`README.md`](README.md) in sync:** every new feature MUST also get a one-line bullet in the README's **Features** list (and, when it adds a new pluggable stage, keep the stage count accurate). The README is the project's front-page summary; `docs/features.md` is the full inventory — a newly introduced feature must appear in both.
 
+**Keep [`switchyard.json`](switchyard.json) in sync.** Every feature configurable through JSON must have a working example in the sample config. Add or update the example in the same change as the feature, and verify it with `./Switchyard check -config switchyard.json` from the repository root. Document CLI-only and SDK-only features in their relevant guides.
+
 ---
 
 ## Extending Switchyard

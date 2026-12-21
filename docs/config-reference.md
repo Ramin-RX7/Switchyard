@@ -137,6 +137,7 @@ Defined in the `locations` array.
 | `root` | string | — | required for `type: "static"` |
 | `response` | [Response](#response) | — | required for `type: "response"` |
 | `strip_prefix` | string | `path` (non-regex only) | no |
+| `rewrite` | array of objects | — | no |
 | `set_headers` | object (string → string) | — | no |
 | `set_response_headers` | object (string → string) | — | no |
 | `logging` | [Logging](#logging) | — | no |
@@ -180,7 +181,11 @@ A path prefix that is removed from the request URI before looking up the file in
 
 For non-regex locations, this defaults to the value of `path`, which means the location path is stripped automatically. Set it explicitly to override this behavior or to use an empty string to disable stripping.
 
-Has no effect for `type: "proxy"` locations.
+This setting applies to static locations.
+
+### `rewrite`
+
+An ordered list of rules for a proxy location. Each rule requires a nonempty `prefix` or `regex` and an explicit `replacement`. Prefixes start with `/`. Replacements start with `/` or use `""` to strip a prefix or rewrite a regex match to the root path. Prefixes and replacements contain paths only. See [path rewriting](routing.md#path-rewriting) for matching, capture syntax, and examples.
 
 ### `set_headers`
 

@@ -38,7 +38,7 @@ Full feature documentation is in [`docs/`](docs/):
 | [docs/variables.md](docs/variables.md) | All `$variable` placeholders and where they can be used |
 | [docs/set-headers.md](docs/set-headers.md) | Header injection, variable syntax, `Host` special case, stacking |
 | [docs/logging.md](docs/logging.md) | Format fields, outputs, body capture, `loggingTransport`, `statusWriter` |
-| [docs/extending.md](docs/extending.md) | SDK usage — overriding any of the 11 pluggable stages with your own code |
+| [docs/extending.md](docs/extending.md) | SDK usage — overriding any of the 14 pluggable stages with your own code |
 | [docs/testing.md](docs/testing.md) | Test suite layout, per-stage testing patterns, and the tests-required contributor rule |
 | [docs/features.md](docs/features.md) | Running inventory of every implemented feature (⚙️ Config / 🧩 SDK), plus the pluggable-stage matrix |
 

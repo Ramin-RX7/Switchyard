@@ -33,7 +33,7 @@ p.ListenAndServe(cfg.Listen)
 
 ## The pluggable surface
 
-All eleven core stages are pluggable. Each is an interface with a config-driven default, assigned to an exported field on `Proxy` (global) and/or `Location` (per-location).
+All 14 core stages are pluggable. Each is an interface with a config-driven default, assigned to an exported field on `Proxy` (global) and/or `Location` (per-location).
 
 | Stage | Interface | Default | Where you set it |
 |-------|-----------|---------|------------------|
@@ -43,18 +43,23 @@ All eleven core stages are pluggable. Each is an interface with a config-driven 
 | Backend selection | `BackendSelector { Select(pool []*Backend, req Request) *Backend }` | `RoundRobinSelector` | `p.Selector` (global pool), `loc.Selector` (per location) |
 | Backend list | `BackendPool { Backends() []*Backend }` | `StaticPool` | `p.Pool` (global pool), `loc.Pool` (per location) |
 | set_headers | `HeaderApplier { Apply(req Request, r *http.Request) }` | `TemplateHeaderSetter` | `p.Headers` (global), `loc.Headers` (per location) |
+| Path rewriting | `PathRewriter { RewritePath(path, escapedPath string) (string, string) }` | `RulePathRewriter` | `loc.PathRewriter` (per proxy location) |
 | set_response_headers | `ResponseHeaderApplier { Apply(req Request, h http.Header) }` | `TemplateResponseHeaderSetter` | `p.ResponseHeaders` (global), `loc.ResponseHeaders` (per location) |
 | Media serving | `StaticServer { Serve(w, r, req Request) }` | `FileServer` | `loc.Static` (per static location) |
 | Access control | `AccessController { Allow(req Request) bool }` | `IPAccessControl` | `p.Access` (global), `loc.Access` (per location); `nil` = unrestricted |
 | Response generation | `ResponseGenerator { Generate(w, r, req Request) }` | `TemplateResponder` | `loc.Responder` (response locations), `p.NotFound` / `p.BadGateway` / `p.MethodNotAllowed` / `p.Forbidden` (global error responses) |
 | Logging | `Logger { Log(rec *LogRecord); NeedsRequestBody() bool; NeedsResponseBody() bool }` | `FormatLogger` | `p.Logger` (global), `loc.Logger` (per location) |
+| Rate-limit algorithm | `RateLimiter` | `TokenBucketLimiter` | `p.RateLimiter` |
+| Rate-limit storage | `RateLimitStore` | in-memory | `p.RateLimitStore` |
+
+Assign a concurrency-safe implementation to `loc.PathRewriter` before serving. Return a decoded path and its corresponding escaped form, or return both inputs to pass the path through. The default actor invokes the stage once and reuses the result if the request is retried.
 
 ### Two levels: global and per-location
 
 Most stages exist at two levels, matching how config stacks:
 
 - **Global** — `p.Selector`, `p.Pool`, `p.Headers`, `p.ResponseHeaders`, `p.Logger`, plus the top-level `p.Decider`/`p.Actor`/`p.Router`. The global `Selector`/`Pool` are used only when no `locations` are configured.
-- **Per-location** — `loc.Selector`, `loc.Pool`, `loc.Headers`, `loc.ResponseHeaders`, `loc.Logger`, `loc.Static` for each entry in `p.Locations`. Each location has its own instances, so overriding one location never affects the others.
+- **Per-location** — `loc.Selector`, `loc.Pool`, `loc.Headers`, `loc.PathRewriter`, `loc.ResponseHeaders`, `loc.Logger`, `loc.Static` for each entry in `p.Locations`. Each location has its own instances, so overriding one location never affects the others.
 
 Find the location you want to customize via its configured path:
 

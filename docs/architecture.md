@@ -90,7 +90,7 @@ The only stage that touches the outside world, and it is **pluggable** via the `
 **`DefaultActor.Act()`** performs three things before forwarding:
 1. Calls `applyStackedHeaders()` — global `HeaderApplier` then location `HeaderApplier`; same key → location wins
 2. Dispatches on the decision's action:
-   - `ActionForward` → `backend.proxy.ServeHTTP(w, r)`
+   - `ActionForward` → apply the location's path rewrite to the outbound request, then call `backend.proxy.ServeHTTP(w, r)`. Retries reuse the rewritten path.
    - `ActionStatic` → `loc.Static.Serve(w, r, req)` (default `FileServer` strips prefix and serves)
    - `ActionReject` → `http.Error(w, reason, status)`
 

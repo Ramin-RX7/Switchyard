@@ -20,11 +20,18 @@ func TestLoadConfig(t *testing.T) {
 		wantErr string
 	}{
 		{name: "valid with a custom header and trailing whitespace", data: "{\"set_headers\":{\"X-Custom-Header\":\"value\"}}\n\t"},
+		{name: "valid with both comment forms and trailing commas", data: `{
+			// Header settings
+			"set_headers": {"X-Custom-Header": "value",}, /* end header settings */
+		}`},
 		{name: "unknown top-level field", data: `{"litsen":":8080"}`, wantErr: `unknown field "litsen"`},
 		{name: "unknown nested field", data: `{"server":{"write_timout":5}}`, wantErr: `unknown field "write_timout"`},
+		{name: "unknown nested field in JSONC", data: `{"server":{/* typo */"write_timout":5,}}`, wantErr: `unknown field "write_timout"`},
 		{name: "malformed JSON", data: `{`, wantErr: "parse config"},
+		{name: "unterminated block comment", data: `{} /* unfinished`, wantErr: "parse config"},
+		{name: "comment between number tokens", data: `{"max_connections":1/* separator */2}`, wantErr: "parse config"},
 		{name: "trailing junk", data: `{} garbage`, wantErr: "parse config"},
-		{name: "second JSON value", data: `{} {}`, wantErr: "expected a single JSON value"},
+		{name: "second JSON value", data: `{} /* separator */ {}`, wantErr: "parse config"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -43,6 +50,26 @@ func TestLoadConfig(t *testing.T) {
 				t.Fatalf("LoadConfig() headers = %v, error = %v", cfg.SetHeaders, err)
 			}
 		})
+	}
+}
+
+func TestLoadConfigPreservesCommentMarkersInStrings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "switchyard.jsonc")
+	data := `{
+		// Comment markers within strings are part of the values.
+		"backends": [{"id":"app","url":"http://localhost:9000"},],
+		"set_headers":{"X-Example":"say \"/* intact */\" // intact"},
+	}`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Backends) != 1 || cfg.Backends[0].URL != "http://localhost:9000" ||
+		cfg.SetHeaders["X-Example"] != `say "/* intact */" // intact` {
+		t.Fatalf("loaded backends = %v, headers = %v", cfg.Backends, cfg.SetHeaders)
 	}
 }
 

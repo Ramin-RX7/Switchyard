@@ -144,12 +144,12 @@ func TestServerReloadRejectsUnknownConfigField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeConfig(`{"server":{"write_timout":5},"locations":[{"path":"/","type":"response","response":{"body":"updated"}}]}`)
+	writeConfig(`{/* Misspelled timeout */"server":{"write_timout":5,},"locations":[{"path":"/","type":"response","response":{"body":"updated"}}]}`)
 	s.Reload(false)
 	if got := serveH(h, "GET", "http://x/").Body.String(); got != "original" {
 		t.Fatalf("response after invalid reload = %q, want original", got)
 	}
-	writeConfig(`{"server":{"write_timeout":5},"locations":[{"path":"/","type":"response","response":{"body":"updated"}}]}`)
+	writeConfig(`{/* Corrected timeout */"server":{"write_timeout":5,},"locations":[{"path":"/","type":"response","response":{"body":"updated"}}]}`)
 	s.Reload(false)
 	if got := serveH(h, "GET", "http://x/").Body.String(); got != "updated" {
 		t.Fatalf("response after valid reload = %q, want updated", got)

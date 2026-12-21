@@ -1,0 +1,15 @@
+{
+    // Listen only on this machine for the example.
+    "listen": "127.0.0.1:8091",
+    "locations": [
+        {
+            "path": "/health",
+            "type": "response",
+            "response": {
+                /* This endpoint can be tested without an upstream service. */
+                "status": 200,
+                "body": "Switchyard is running\n",
+            },
+        },
+    ],
+}

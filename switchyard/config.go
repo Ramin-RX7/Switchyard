@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/tailscale/hujson"
 )
 
 // Built-in defaults used when a setting is left unset at every scope. They match
@@ -343,12 +344,16 @@ type BackendConfig struct {
 	Health *HealthConfig `json:"health"`
 }
 
-// LoadConfig reads a single JSON configuration from path and rejects unknown
-// fields. It uses the same format for the SDK and the turnkey binary.
+// LoadConfig reads one JSON configuration from path, allowing comments and
+// trailing commas. Unknown fields are rejected.
 func LoadConfig(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return Config{}, fmt.Errorf("read config: %w", err)
+	}
+	data, err = hujson.Standardize(data)
+	if err != nil {
+		return Config{}, fmt.Errorf("parse config: %w", err)
 	}
 
 	var c Config
@@ -356,13 +361,6 @@ func LoadConfig(path string) (Config, error) {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&c); err != nil {
 		return Config{}, fmt.Errorf("parse config: %w", err)
-	}
-	var extra json.RawMessage
-	if err := decoder.Decode(&extra); err != io.EOF {
-		if err != nil {
-			return Config{}, fmt.Errorf("parse config: %w", err)
-		}
-		return Config{}, fmt.Errorf("parse config: expected a single JSON value")
 	}
 	return c, nil
 }

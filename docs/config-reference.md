@@ -1,6 +1,14 @@
 # Configuration Reference
 
-Switchyard is configured via a single JSON file (default: `switchyard.json`). Pass a different path with the `-config` flag. The CLI and SDK's `LoadConfig` reject unknown fields, including fields in nested configuration objects. If an existing config relied on ignored fields, remove them or correct their names before upgrading. All validation is [fail-fast](concepts.md#fail-fast): the process exits on the first error before serving any traffic.
+Switchyard reads a single JSON or JSONC file (default `switchyard.json`). Pass a different path with the `-config` flag. The CLI and SDK's `LoadConfig` reject unknown fields, including fields in nested configuration objects. If an existing config relied on ignored fields, remove them or correct their names before upgrading. All validation is [fail-fast](concepts.md#fail-fast): the process exits on the first error before serving any traffic.
+
+### Comments and trailing commas
+
+Config files can contain `//` line comments, `/* … */` block comments, and trailing commas in objects and arrays. These are supported with either a `.json` or `.jsonc` filename. Startup, `check`, and reload all use the same loader.
+
+```bash
+./Switchyard check -config examples/switchyard.jsonc
+```
 
 ### Running the binary
 

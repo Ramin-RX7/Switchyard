@@ -144,6 +144,13 @@ A proxy location can strip or replace a path prefix or rewrite the entire path u
 - **⚙️ Config:** `locations[].rewrite` with `prefix` or `regex`, plus `replacement` on each rule. See [routing](routing.md#path-rewriting).
 - **🧩 SDK:** `PathRewriter` (default `RulePathRewriter` when rules are configured) via `loc.PathRewriter`.
 
+## 20. JSONC configuration
+
+Config files accept line comments, block comments, and trailing commas. Startup, config checking, and reload share the same loader with the SDK and reject unknown fields.
+
+- **⚙️ Config:** The default filename is `switchyard.json`. Use `-config` for another file, such as [examples/switchyard.jsonc](../examples/switchyard.jsonc).
+- **🧩 SDK:** `LoadConfig` accepts JSON and JSONC and returns the same typed `Config`.
+
 ---
 
 ## The 14 pluggable stages at a glance

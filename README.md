@@ -8,7 +8,7 @@
 
 An HTTP reverse proxy and API gateway written in Go.
 
-Switchyard sits in front of your backend services and routes incoming traffic to them — forwarding requests, load-balancing across pools, routing by path and HTTP method, gating clients by IP, serving static files, generating its own responses, injecting request and response headers, applying connection limits and timeouts, and writing structured access logs. Configuration is a single JSON file, reloadable in-process without dropping connections. For a complete, always-current inventory see [docs/features.md](docs/features.md).
+Switchyard sits in front of your backend services and routes incoming traffic to them — forwarding requests, load-balancing across pools, routing by path and HTTP method, gating clients by IP, serving static files, generating its own responses, injecting request and response headers, applying connection limits and timeouts, and writing structured access logs. Configuration is a single JSON or JSONC file, reloadable in-process without dropping connections. For a complete, always-current inventory see [docs/features.md](docs/features.md).
 
 ---
 
@@ -33,6 +33,7 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 - **Custom logging** — structured log lines with a user-defined format, parameterized fields, optional body capture, and multiple outputs (console / file / both); stacked global and per-location loggers
 - **Fail-fast validation** — all configuration errors (unknown variables, bad regexes, missing backends, bad IP ranges) are caught at startup
 - **Config check** — `switchyard check [-config FILE]` validates a config before deploying or reloading it
+- **JSONC configuration** — add line comments, block comments, and trailing commas to config files
 - **Zero-downtime reload** — `switchyard reload [--force]` swaps the config in-process without restarting or dropping connections; an invalid new config is rejected and the running one keeps serving
 - **Usable two ways** — run the turnkey binary with just a JSON config (nginx-style), or import it as a Go **SDK** and override any of the **14 pluggable stages** (routing, backend selection, access control, response generation, logging, rate limiting, …) with your own code — no forking. See [docs/extending.md](docs/extending.md)
 
@@ -41,6 +42,8 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 ## Quick Start
 
 **1. Build**
+
+Building Switchyard requires Go 1.26 or newer. The project uses Go 1.27.5 by default.
 
 ```bash
 make build          # or: go build -o Switchyard ./cmd/switchyard/
@@ -62,6 +65,8 @@ curl -fsS http://localhost:8091/media/hello.txt
 
 The sample's proxy routes use upstream services on ports 9001–9003.
 The `/rewrite/` route demonstrates all three rewrite forms and forwards to port 9003. The `/local/status` route demonstrates an IP allowlist and accepts requests from loopback addresses.
+
+To check a config with comments, run `./Switchyard check -config examples/switchyard.jsonc`. See the [JSONC example](examples/switchyard.jsonc).
 
 **3. Configure your own backend**
 

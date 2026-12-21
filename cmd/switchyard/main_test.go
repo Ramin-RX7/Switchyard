@@ -67,6 +67,14 @@ func TestCheckAcceptsConfigWithoutStartingServer(t *testing.T) {
 	}
 }
 
+func TestCheckAcceptsJSONCSample(t *testing.T) {
+	const sample = "examples/switchyard.jsonc"
+	out, diagnostic, err := checkCommand(t, "../..", "-config", sample)
+	if err != nil || diagnostic != "" || out != "switchyard: configuration "+sample+" is valid\n" {
+		t.Fatalf("check returned stdout %q, stderr %q, error %v", out, diagnostic, err)
+	}
+}
+
 func TestCheckRejectsInvalidConfig(t *testing.T) {
 	tests := []struct {
 		name       string

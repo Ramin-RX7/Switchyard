@@ -127,13 +127,15 @@ func decodeBucket(b []byte) (tokens float64, tsNanos int64, ok bool) {
 
 // --- default storage: in-memory ---------------------------------------------
 
-// memoryRateLimitStore is the default RateLimitStore: a mutex-guarded map with
-// lazy TTL (expired entries are treated as absent and dropped on access, so
-// there is no background goroutine and no lifecycle to manage). It resets when a
-// reload rebuilds the Proxy, like the round-robin counter and health state.
+const rateLimitSweepInterval = time.Minute
+
+// memoryRateLimitStore is the default RateLimitStore. Store operations sweep
+// expired keys at most once per minute, with no background cleanup.
 type memoryRateLimitStore struct {
-	mu sync.Mutex
-	m  map[string]rlEntry
+	mu        sync.Mutex
+	m         map[string]rlEntry
+	now       func() time.Time
+	nextSweep time.Time
 }
 
 type rlEntry struct {
@@ -143,18 +145,33 @@ type rlEntry struct {
 
 // NewMemoryRateLimitStore returns the default in-memory RateLimitStore.
 func NewMemoryRateLimitStore() RateLimitStore {
-	return &memoryRateLimitStore{m: make(map[string]rlEntry)}
+	return &memoryRateLimitStore{m: make(map[string]rlEntry), now: time.Now}
+}
+
+// sweepExpired runs with the store mutex held.
+func (s *memoryRateLimitStore) sweepExpired(now time.Time) {
+	if now.Before(s.nextSweep) {
+		return
+	}
+	for key, entry := range s.m {
+		if !now.Before(entry.exp) {
+			delete(s.m, key)
+		}
+	}
+	s.nextSweep = now.Add(rateLimitSweepInterval)
 }
 
 func (s *memoryRateLimitStore) Get(_ context.Context, key string) ([]byte, bool, time.Time, error) {
-	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := s.now()
+	s.sweepExpired(now)
+
 	e, ok := s.m[key]
 	if !ok {
 		return nil, false, now, nil
 	}
-	if now.After(e.exp) {
+	if !now.Before(e.exp) {
 		delete(s.m, key)
 		return nil, false, now, nil
 	}
@@ -162,9 +179,11 @@ func (s *memoryRateLimitStore) Get(_ context.Context, key string) ([]byte, bool,
 }
 
 func (s *memoryRateLimitStore) SetIfAbsent(_ context.Context, key string, state []byte, ttl time.Duration) (bool, error) {
-	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := s.now()
+	s.sweepExpired(now)
+
 	if e, ok := s.m[key]; ok && now.Before(e.exp) {
 		return false, nil
 	}
@@ -173,11 +192,13 @@ func (s *memoryRateLimitStore) SetIfAbsent(_ context.Context, key string, state 
 }
 
 func (s *memoryRateLimitStore) CompareAndSwap(_ context.Context, key string, oldState, newState []byte, ttl time.Duration) (bool, error) {
-	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := s.now()
+	s.sweepExpired(now)
+
 	e, ok := s.m[key]
-	if !ok || now.After(e.exp) {
+	if !ok || !now.Before(e.exp) {
 		return false, nil // absent/expired ⇒ CAS fails; caller falls back to SetIfAbsent
 	}
 	if !bytes.Equal(e.state, oldState) {

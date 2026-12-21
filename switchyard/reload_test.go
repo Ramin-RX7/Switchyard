@@ -124,6 +124,38 @@ func TestServerStartBuildError(t *testing.T) {
 	}
 }
 
+func TestServerReloadRejectsUnknownConfigField(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "switchyard.json")
+	writeConfig := func(config string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig(`{"locations":[{"path":"/","type":"response","response":{"body":"original"}}]}`)
+	s := &sw.Server{Build: func() (*sw.Proxy, error) {
+		cfg, err := sw.LoadConfig(path)
+		if err != nil {
+			return nil, err
+		}
+		return sw.New(cfg)
+	}}
+	h, err := s.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeConfig(`{"server":{"write_timout":5},"locations":[{"path":"/","type":"response","response":{"body":"updated"}}]}`)
+	s.Reload(false)
+	if got := serveH(h, "GET", "http://x/").Body.String(); got != "original" {
+		t.Fatalf("response after invalid reload = %q, want original", got)
+	}
+	writeConfig(`{"server":{"write_timeout":5},"locations":[{"path":"/","type":"response","response":{"body":"updated"}}]}`)
+	s.Reload(false)
+	if got := serveH(h, "GET", "http://x/").Body.String(); got != "updated" {
+		t.Fatalf("response after valid reload = %q, want updated", got)
+	}
+}
+
 func TestReadPidFile(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "s.pid")

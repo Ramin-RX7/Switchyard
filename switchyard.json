@@ -207,7 +207,7 @@
         {
             "path": "/media/",
             "type": "static",
-            "root": "/tmp/media"
+            "root": "./examples/media"
         },
         {
             "path": "/health",

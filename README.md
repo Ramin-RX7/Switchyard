@@ -44,7 +44,24 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 make build          # or: go build -o Switchyard ./cmd/switchyard/
 ```
 
-**2. Create a config file**
+**2. Run the sample config from the repository root**
+
+```bash
+./Switchyard -config switchyard.json
+```
+
+The sample listens on port 8091. Check the health response and the included static file without starting any upstream services.
+
+```bash
+curl -fsS http://localhost:8091/health
+curl -fsS http://localhost:8091/media/hello.txt
+```
+
+The sample's proxy routes use upstream services on ports 9001–9003.
+
+**3. Configure your own backend**
+
+For a minimal reverse proxy, save this as `proxy.json` and run `./Switchyard -config proxy.json` with your backend listening on port 3000.
 
 ```json
 {
@@ -55,13 +72,7 @@ make build          # or: go build -o Switchyard ./cmd/switchyard/
 }
 ```
 
-**3. Run**
-
-```bash
-./Switchyard -config switchyard.json
-```
-
-Switchyard will start listening on `:8080` and forward all requests to `http://127.0.0.1:3000`. It also writes a pid file (default `switchyard.pid`; `-pidfile PATH` to relocate, `-pidfile ""` to disable).
+This config listens on port 8080 and forwards all requests to the backend. Stop the sample before launching it, or use a separate `-pidfile PATH` for each process. The default PID file is `switchyard.pid`.
 
 **4. Reload config without downtime**
 

@@ -39,6 +39,27 @@ func TestStaticMissingFileIs404(t *testing.T) {
 	}
 }
 
+func TestSampleConfigServesMedia(t *testing.T) {
+	repoRoot := ".."
+	cfg, err := sw.LoadConfig(filepath.Join(repoRoot, "switchyard.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Logging = nil
+	for i := range cfg.Locations {
+		loc := &cfg.Locations[i]
+		loc.Logging = nil
+		if loc.Type == "static" && !filepath.IsAbs(loc.Root) {
+			// Go runs this test from the package directory.
+			loc.Root = filepath.Join(repoRoot, loc.Root)
+		}
+	}
+	rec := serve(mustNew(t, cfg), "GET", "http://x/media/hello.txt")
+	if rec.Code != http.StatusOK || rec.Body.String() != "Hello from Switchyard.\n" {
+		t.Fatalf("sample media response = %d %q", rec.Code, rec.Body.String())
+	}
+}
+
 // --- axis 3: a user-supplied StaticServer is honored -----------------------
 
 type sentinelStatic struct{}

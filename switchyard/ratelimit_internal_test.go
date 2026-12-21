@@ -59,7 +59,9 @@ func TestTokenBucketRefillMath(t *testing.T) {
 }
 
 func TestMemoryStoreCASAndTTL(t *testing.T) {
-	s := NewMemoryRateLimitStore()
+	s := NewMemoryRateLimitStore().(*memoryRateLimitStore)
+	now := time.Unix(1_000_000, 0)
+	s.now = func() time.Time { return now }
 	ctx := context.Background()
 
 	ok, _ := s.SetIfAbsent(ctx, "k", []byte("v1"), time.Hour)
@@ -81,11 +83,78 @@ func TestMemoryStoreCASAndTTL(t *testing.T) {
 		t.Fatalf("after CAS, value = %q, want v3", got)
 	}
 
-	// TTL expiry: a tiny ttl makes the key absent shortly after.
-	s.SetIfAbsent(ctx, "e", []byte("x"), 20*time.Millisecond)
-	time.Sleep(40 * time.Millisecond)
+	s.SetIfAbsent(ctx, "e", []byte("x"), time.Second)
+	s.SetIfAbsent(ctx, "replace", []byte("x"), time.Second)
+	now = now.Add(time.Second)
+	if ok, _ := s.CompareAndSwap(ctx, "e", []byte("x"), []byte("y"), time.Hour); ok {
+		t.Error("CAS should fail at the expiration time")
+	}
 	if _, exists, _, _ := s.Get(ctx, "e"); exists {
 		t.Error("key should have expired")
+	}
+	if ok, _ := s.SetIfAbsent(ctx, "replace", []byte("y"), time.Hour); !ok {
+		t.Error("SetIfAbsent should succeed at the expiration time")
+	}
+}
+
+func TestMemoryStoreSweepsExpiredKeys(t *testing.T) {
+	operations := map[string]func(*memoryRateLimitStore){
+		"Get": func(s *memoryRateLimitStore) {
+			s.Get(context.Background(), "other")
+		},
+		"SetIfAbsent": func(s *memoryRateLimitStore) {
+			s.SetIfAbsent(context.Background(), "other", []byte("value"), time.Hour)
+		},
+		"CompareAndSwap": func(s *memoryRateLimitStore) {
+			s.CompareAndSwap(context.Background(), "live", []byte("value"), []byte("value"), time.Hour)
+		},
+	}
+	for name, operate := range operations {
+		t.Run(name, func(t *testing.T) {
+			s := NewMemoryRateLimitStore().(*memoryRateLimitStore)
+			start := time.Unix(1_000_000, 0)
+			now := start
+			s.now = func() time.Time { return now }
+			ctx := context.Background()
+			value := []byte("value")
+			s.SetIfAbsent(ctx, "expired", value, time.Second)
+			s.SetIfAbsent(ctx, "boundary", value, time.Minute)
+			s.SetIfAbsent(ctx, "live", value, time.Hour)
+			s.SetIfAbsent(ctx, "refreshed", value, time.Minute)
+
+			now = start.Add(30 * time.Second)
+			if ok, _ := s.CompareAndSwap(ctx, "refreshed", value, []byte("new"), time.Minute); !ok {
+				t.Fatal("CAS should refresh the live key")
+			}
+			operate(s)
+			if _, ok := s.m["expired"]; !ok {
+				t.Fatal("sweep ran before one minute elapsed")
+			}
+
+			now = start.Add(time.Minute)
+			operate(s)
+			for _, key := range []string{"expired", "boundary"} {
+				if _, ok := s.m[key]; ok {
+					t.Errorf("sweep retained expired key %q", key)
+				}
+			}
+			if _, ok := s.m["live"]; !ok {
+				t.Error("sweep deleted a live key")
+			}
+			if got := string(s.m["refreshed"].state); got != "new" {
+				t.Errorf("refreshed key = %q, want new", got)
+			}
+			now = start.Add(90 * time.Second)
+			operate(s)
+			if _, ok := s.m["refreshed"]; !ok {
+				t.Fatal("sweep ran again before the next minute")
+			}
+			now = start.Add(2 * time.Minute)
+			operate(s)
+			if _, ok := s.m["refreshed"]; ok {
+				t.Error("second sweep retained the expired refreshed key")
+			}
+		})
 	}
 }
 

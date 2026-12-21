@@ -1,8 +1,10 @@
 package switchyard
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -339,8 +341,8 @@ type BackendConfig struct {
 	Health *HealthConfig `json:"health"`
 }
 
-// LoadConfig reads and parses the configuration file at path. It is exported so
-// SDK users can reuse the same JSON config format as the turnkey binary.
+// LoadConfig reads a single JSON configuration from path and rejects unknown
+// fields. It uses the same format for the SDK and the turnkey binary.
 func LoadConfig(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -348,8 +350,17 @@ func LoadConfig(path string) (Config, error) {
 	}
 
 	var c Config
-	if err := json.Unmarshal(data, &c); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&c); err != nil {
 		return Config{}, fmt.Errorf("parse config: %w", err)
+	}
+	var extra json.RawMessage
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err != nil {
+			return Config{}, fmt.Errorf("parse config: %w", err)
+		}
+		return Config{}, fmt.Errorf("parse config: expected a single JSON value")
 	}
 	return c, nil
 }

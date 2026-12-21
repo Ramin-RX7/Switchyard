@@ -1,10 +1,12 @@
 # Configuration Reference
 
-Switchyard is configured via a single JSON file (default: `switchyard.json`). Pass a different path with the `-config` flag. All validation is [fail-fast](concepts.md#fail-fast): the process exits on the first error before serving any traffic.
+Switchyard is configured via a single JSON file (default: `switchyard.json`). Pass a different path with the `-config` flag. The CLI and SDK's `LoadConfig` reject unknown fields, including fields in nested configuration objects. If an existing config relied on ignored fields, remove them or correct their names before upgrading. All validation is [fail-fast](concepts.md#fail-fast): the process exits on the first error before serving any traffic.
 
 ### Running the binary
 
 Start the server with `./Switchyard -config switchyard.json`. It listens on [`listen`](#listen) and writes a **pid file** (default `switchyard.pid`; override with `-pidfile PATH`, or `-pidfile ""` to disable). On `SIGINT`/`SIGTERM` it drains in-flight requests (15s) and removes the pid file.
+
+Run the checked-in sample from the repository root so its relative static root resolves to `examples/media`. On port 8091, `/health` and `/media/hello.txt` work before you start the upstream services.
 
 **Hot reload.** Reload the config without restarting the process or dropping connections:
 
@@ -379,7 +381,7 @@ both tiers are enforced (a request must pass each). Distinct from [`max_connecti
 
 On rejection the response is a [Response](#response)-style body with the configured `status`, always a
 `Retry-After` header, and (unless `headers: "off"`) `RateLimit-Limit`/`RateLimit-Remaining`/`RateLimit-Reset`.
-State is in-memory by default (no external dependency) and resets on reload, like the round-robin counter.
+State is in-memory by default (no external dependency) and resets on reload, like the round-robin counter. The in-memory store sweeps expired keys at most once per minute during normal store activity. After an idle period, the next store operation runs any due sweep.
 
 Both the **algorithm** and the **storage** are SDK-swappable behind uniform interfaces (`RateLimiter` /
 `RateLimitStore`) — see [extending.md](extending.md#rate-limiting-algorithm--storage). A distributed store (Redis
@@ -599,7 +601,7 @@ All are optional; omit them to keep the built-in defaults. SDK users can replace
         {
             "path": "/media/",
             "type": "static",
-            "root": "/tmp/media"
+            "root": "./examples/media"
         },
         {
             "path": "/health",

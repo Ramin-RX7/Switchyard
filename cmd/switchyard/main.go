@@ -4,6 +4,7 @@
 //	switchyard [-config FILE] [-pidfile FILE]   # run the server (default)
 //	switchyard check [-config FILE]            # validate the configuration
 //	switchyard reload [--force] [-pidfile FILE] # tell a running server to reload
+//	switchyard version                        # print build information
 //
 // It is also the reference example of using Switchyard as a library — everything
 // it does (LoadConfig, New, Server) is exported, so an SDK user can start from
@@ -24,6 +25,12 @@ func main() {
 	// Subcommand dispatch; the default (no subcommand) runs the server.
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "version":
+			if len(os.Args) != 2 {
+				log.Fatalf("switchyard: version takes no arguments")
+			}
+			fmt.Println(versionLine())
+			return
 		case "check":
 			if err := runCheck(os.Args[2:]); err != nil {
 				log.Fatalf("switchyard: %v", err)

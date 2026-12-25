@@ -33,6 +33,7 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 - **Custom logging** — structured log lines with a user-defined format, parameterized fields, optional body capture, and multiple outputs (console / file / both); stacked global and per-location loggers
 - **Fail-fast validation** — all configuration errors (unknown variables, bad regexes, missing backends, bad IP ranges) are caught at startup
 - **Config check** — `switchyard check [-config FILE]` validates a config before deploying or reloading it
+- **Version information** — `switchyard version` reports the build version, commit, and Go toolchain
 - **JSONC configuration** — add line comments, block comments, and trailing commas to config files
 - **HTTPS termination** — serve HTTPS using a PEM certificate and key, with an optional HTTP-to-HTTPS redirect listener
 - **Zero-downtime reload** — `switchyard reload [--force]` swaps the config in-process without restarting or dropping connections; an invalid new config is rejected and the running one keeps serving
@@ -41,6 +42,8 @@ Switchyard sits in front of your backend services and routes incoming traffic to
 ---
 
 ## Quick Start
+
+Linux users can download a prebuilt binary and standalone config from [GitHub Releases](https://github.com/Ramin-RX7/Switchyard/releases). See the [release guide](docs/releases.md#download-and-run) for verification and setup.
 
 **1. Build**
 
@@ -168,6 +171,7 @@ Full reference documentation is in the [`docs/`](docs/) directory:
 | [docs/backends.md](docs/backends.md) | Backend setup, round-robin, error handling |
 | [docs/routing.md](docs/routing.md) | Location routing, prefix/regex matching, method routing, IP access control, static serving |
 | [docs/https.md](docs/https.md) | HTTPS termination, HTTP redirects, and a local certificate example |
+| [docs/releases.md](docs/releases.md) | Downloading binaries, local packaging, and the release workflow |
 | [docs/variables.md](docs/variables.md) | All available `$variable` placeholders |
 | [docs/set-headers.md](docs/set-headers.md) | Request and response header injection with variable substitution |
 | [docs/logging.md](docs/logging.md) | Log format, fields, outputs, body capture |

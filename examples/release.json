@@ -1,0 +1,12 @@
+{
+    "listen": "127.0.0.1:8091",
+    "locations": [
+        {
+            "path": "/health",
+            "type": "response",
+            "response": {
+                "body": "Switchyard is running\n"
+            }
+        }
+    ]
+}

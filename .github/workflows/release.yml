@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: ci
+    runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+      VERSION: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: go.mod
+      - run: make release
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: switchyard-linux
+          path: dist/
+          if-no-files-found: error
+          overwrite: true
+
+  draft:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: switchyard-linux
+          path: dist
+      - name: Upload assets to a draft release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        working-directory: dist
+        run: |
+          sha256sum --check SHA256SUMS
+          assets=("switchyard_${VERSION}_linux_amd64.tar.gz" "switchyard_${VERSION}_linux_arm64.tar.gz" SHA256SUMS)
+          if ! draft=$(gh release view "$VERSION" --json isDraft --jq .isDraft 2>/dev/null); then
+            gh release create "$VERSION" "${assets[@]}" --draft --verify-tag --generate-notes
+            exit 0
+          fi
+          if [[ $draft != true ]]; then
+            echo "Release $VERSION is already published."
+            exit 0
+          fi
+          uploaded=$(gh release view "$VERSION" --json assets --jq '.assets[].name')
+          for asset in "${assets[@]}"; do
+            if ! grep -Fxq -- "$asset" <<< "$uploaded"; then
+              gh release upload "$VERSION" "$asset"
+            fi
+          done

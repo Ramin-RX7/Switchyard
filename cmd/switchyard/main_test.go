@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,21 @@ func checkCommand(t *testing.T, dir string, args ...string) (stdout, stderr stri
 		t.Fatal(ctx.Err())
 	}
 	return out.String(), diagnostic.String(), err
+}
+
+func TestVersionCommand(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	dir := t.TempDir()
+	out, err := cliCommand(t, ctx, dir, "version").Output()
+	if err != nil || !strings.HasPrefix(string(out), "Switchyard dev (commit ") ||
+		!strings.HasSuffix(string(out), ", "+runtime.Version()+")\n") {
+		t.Fatalf("version returned %q, error %v", out, err)
+	}
+	if out, err := cliCommand(t, ctx, dir, "version", "extra").CombinedOutput(); err == nil ||
+		!strings.Contains(string(out), "version takes no arguments") {
+		t.Fatalf("version extra returned %q, error %v", out, err)
+	}
 }
 
 func TestCheckAcceptsConfigWithoutStartingServer(t *testing.T) {

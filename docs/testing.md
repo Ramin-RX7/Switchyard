@@ -20,6 +20,8 @@ go test -cover ./...          # coverage summary  (make cover)
 
 `go vet ./...` and `gofmt -l .` should always be clean (`make lint`). If you add or change a command here, update the [Makefile](../Makefile) too.
 
+To test release packaging locally, run `make release VERSION=v0.0.0` on Linux. It checks both archive layouts and architectures, validates checksums, and smoke-tests the native binary. See [the release guide](releases.md).
+
 ## How it's organized
 
 Two Go packages coexist in the `switchyard/` directory:

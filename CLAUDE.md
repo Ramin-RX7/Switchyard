@@ -8,6 +8,7 @@ A [Makefile](Makefile) wraps the common commands (`make` or `make help` lists th
 
 ```bash
 make build      # go build -o Switchyard ./cmd/switchyard/   (capital -o avoids the switchyard/ dir clash)
+make release VERSION=v0.0.0  # package and verify Linux binaries in dist/
 make run        # go run ./cmd/switchyard/ -config switchyard.json
 make reload     # ./Switchyard reload          (graceful hot reload of the running server)
 make force-reload # ./Switchyard reload --force (force reload: cancel in-flight, best-effort 503)

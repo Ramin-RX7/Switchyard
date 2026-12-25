@@ -10,9 +10,10 @@
 
 BINARY := Switchyard
 CONFIG := switchyard.json
+export VERSION
 
 .DEFAULT_GOAL := help
-.PHONY: help build run reload force-reload test race cover vet fmt fmt-check tidy examples lint ci clean
+.PHONY: help build release run reload force-reload test race cover vet fmt fmt-check tidy examples lint ci clean
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -20,6 +21,9 @@ help: ## List available targets
 
 build: ## Compile the binary to ./Switchyard
 	go build -o $(BINARY) ./cmd/switchyard/
+
+release: ## Package and verify Linux binaries (VERSION=vX.Y.Z)
+	bash scripts/release.sh
 
 run: ## Run the turnkey binary against switchyard.json
 	go run ./cmd/switchyard/ -config $(CONFIG)

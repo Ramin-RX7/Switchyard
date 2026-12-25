@@ -158,6 +158,13 @@ Serve HTTPS on the configured listener with a PEM certificate and key. An option
 - **⚙️ Config:** `server.tls.cert_file`, `server.tls.key_file`, and optional `server.tls.redirect` with `listen` and `origin`. See [HTTPS termination](https.md).
 - **🧩 SDK:** `ServerConfig.TLS` via `Proxy.ListenAndServe` or `Server.Run`. Mounting the handler leaves TLS configuration to the caller's server.
 
+## 22. Version information and releases
+
+The version command reports the build version, commit, and Go toolchain. GitHub release automation packages versioned Linux binaries, a standalone config, and archive checksums. See [the release guide](releases.md).
+
+- **⚙️ Config:** Run `switchyard version` from any directory.
+- **🧩 SDK:** The Go module uses the same repository version tags.
+
 ---
 
 ## The 14 pluggable stages at a glance
